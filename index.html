@@ -1,62 +1,78 @@
-<!doctype html><html lang="uk"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ритм: тренажер Кегеля</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#123c43">
+<title>Ритм</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#eceffb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14162e" media="(prefers-color-scheme: dark)">
 <style>
-:root{--bg:#123c43;--fg:#eef6f3;--mut:#9fc0bc;--hot:#ffb4a2}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.45 system-ui,sans-serif}
-main{max-width:420px;margin:auto;padding:24px 20px 40px;text-align:center}
-h1{font-size:1.5rem;margin:0}p{color:var(--mut)}
-#stage{height:280px;display:grid;place-items:center}
-#orb{width:250px;height:250px;border-radius:50%;background:var(--hot);transform:scale(.3)}
-button,select{font:inherit;border-radius:12px;padding:12px;border:1px solid var(--mut);background:none;color:var(--fg)}
-#go{width:100%;background:var(--fg);color:var(--bg);font-weight:700}
-select{background:var(--bg);width:48%;margin:12px 1%}
-#bars{display:flex;gap:4px;height:90px;align-items:flex-end;margin-top:8px}
-#bars div{flex:1;background:var(--mut);border-radius:3px;min-height:2px}#bars .ok{background:var(--hot)}
-</style></head><body><main>
-<h1 id="name">Ритм</h1><p id="hint">5 випадкових вправ. Дихайте рівно; якщо болить, зупиніться.</p>
-<div id="stage"><div id="orb"></div></div><p id="time"></p>
-<button id="go">Почати</button>
-<div><select id="lvl" aria-label="Складність"><option value="0">Легко</option><option value="1" selected>Середньо</option><option value="2">Складно</option></select><select id="min" aria-label="Тривалість"><option value="3">3 хв</option><option value="5" selected>5 хв</option><option value="7">7 хв</option></select></div>
-<p id="stat"></p><div id="bars"></div><p>Останні 14 днів. Кольоровий стовпчик: 2 тренування або більше.</p>
-</main><script>
-const $=id=>document.getElementById(id);
-const L=()=>+$('lvl').value;
-// кожна вправа: f(секунди) -> напруження 0..1
-const EX=[
-['Утримання','Тримайте, потім повністю відпустіть',t=>{const h=[6,10,15][L()];return t%(2*h)<h?.8:0}],
-['Швидкі імпульси','Коротко стиснули й відпустили',t=>{const p=[2,1.4,1][L()];return t%(2*p)<p?1:0}],
-['Плавний підйом','Поступово сильніше, різко відпустіть',t=>{const d=[5,8,11][L()],x=t%(d+4);return x<d?x/d:0}],
-['Плавний спуск','Різко стисніть, повільно відпускайте',t=>{const d=[5,8,11][L()],x=t%(d+4);return x<d?1-x/d:0}],
-['Ліфт','Три поверхи вгору і вниз',t=>{const s=[2,3,4][L()];return [.33,.66,1,.66,.33,0][Math.floor(t/s)%6]}],
-['Хвиля','Плавно напружуйте й розслабляйте',t=>(1-Math.cos(t*2*Math.PI/[6,9,12][L()]))/2],
-['Подвійний рівень','Половина сили, повна, знову половина',t=>{const s=[3,4,6][L()];return [.5,1,.5,0][Math.floor(t/s)%4]}]];
-let store={};try{store=JSON.parse(localStorage.getItem('kegel'))||{}}catch(e){}
-const save=()=>{try{localStorage.setItem('kegel',JSON.stringify(store))}catch(e){}};
-store.days=store.days||{};
-if(store.lvl!=null)$('lvl').value=store.lvl;if(store.min)$('min').value=store.min;
-$('lvl').onchange=$('min').onchange=()=>{store.lvl=$('lvl').value;store.min=$('min').value;save()};
-const key=d=>d.toLocaleDateString('sv');
-function stats(){const b=$('bars');b.innerHTML='';for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const n=store.days[key(d)]||0,e=document.createElement('div');e.style.height=Math.min(n,4)*25+'%';if(n>=2)e.className='ok';e.title=key(d)+': '+n;b.append(e)}
-$('stat').textContent='Сьогодні: '+(store.days[key(new Date())]||0)+' з 2'}
-let timer,lock,plan,start,len;
-const REST=5;
-function stop(msg){clearInterval(timer);timer=null;navigator.vibrate&&navigator.vibrate(0);lock&&lock.release();lock=null;$('orb').style.transform='scale(.3)';$('go').textContent='Почати';$('name').textContent=msg||'Ритм';$('time').textContent='';$('lvl').disabled=$('min').disabled=false;stats()}
-function tick(){
-let t=(performance.now()-start)/1000;const total=5*len+4*REST;
-if(t>=total){const k=key(new Date());store.days[k]=(store.days[k]||0)+1;save();stop('Готово!');navigator.vibrate&&navigator.vibrate([300,150,300]);return}
-const left=Math.ceil(total-t);$('time').textContent='Залишилось '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-const i=Math.floor(t/(len+REST)),x=t-i*(len+REST);let v=0;
-if(x<len){const e=plan[i];v=e[2](x);$('name').textContent=e[0];$('hint').textContent=e[1]}
-else{$('name').textContent='Пауза';$('hint').textContent='Далі: '+plan[i+1][0]}
-$('orb').style.transform='scale('+(.3+.7*v)+')';
-// чим сильніше напруження, тим щільніша вібрація
-if(v>.05&&navigator.vibrate)navigator.vibrate(Math.round(20+180*v))}
-$('go').onclick=async()=>{if(timer)return stop();
-plan=[...EX].sort(()=>Math.random()-.5).slice(0,5);len=($('min').value*60-4*REST)/5;
-$('lvl').disabled=$('min').disabled=true;$('go').textContent='Зупинити';start=performance.now();timer=setInterval(tick,200);
-try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)stop('Перервано')});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-stats();
-</script></body></html>
+:root{color-scheme:light dark;--bg:#eceffb;--card:#fff;--ink:#1b2048;--mut:#565d86;--line:#cdd3ee;--main:#3a48cf;--onmain:#fff;--rest:#8f9df0;--tense:#e8447a}
+@media(prefers-color-scheme:dark){:root{--bg:#14162e;--card:#20234a;--ink:#eef0ff;--mut:#aab0d8;--line:#3a3f70;--main:#aab5ff;--onmain:#14162e;--rest:#5a68cf;--tense:#ff6b98}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 ui-rounded,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:440px;min-height:100dvh;margin:auto;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));text-align:center}
+header{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+h1,h2,h3,p{margin:0}.mut{color:var(--mut)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--main);outline-offset:3px}
+.icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center}
+.icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.big{width:100%;min-height:58px;border-radius:29px;background:var(--main);color:var(--onmain);font-size:1.15rem;font-weight:650}
+.sec{width:100%;min-height:52px;border-radius:26px;font-weight:600;color:var(--main)}
+#top{min-height:7.6rem;display:flex;flex-direction:column;justify-content:center;gap:4px}
+#cue{font-size:1.9rem;line-height:1.2;font-weight:700}
+#stage{flex:1;min-height:210px;display:grid;place-items:center;position:relative}
+#ring,#orb{grid-area:1/1;width:min(68vw,270px,36dvh);aspect-ratio:1;border-radius:50%}
+#ring{border:2px solid var(--line)}
+#orb{background:var(--rest);transform:scale(.3);overflow:hidden;will-change:transform}
+#hot{width:100%;height:100%;background:var(--tense);opacity:0;will-change:opacity}
+#curve{width:100%;height:54px;margin:14px 0 6px;overflow:visible}
+#curve path{fill:none;stroke:var(--mut);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#wrap{position:relative}#dot{position:absolute;left:0;top:14px;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--tense)}
+#track{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:8px 0 6px}
+#fill{height:100%;background:var(--main);transform-origin:left;transform:scaleX(0)}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+#meta{font-variant-numeric:tabular-nums;margin-bottom:16px}
+#actions{min-height:118px;display:flex;flex-direction:column;gap:6px}
+dialog{width:100%;max-width:440px;max-height:88dvh;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;padding:12px 20px max(28px,env(safe-area-inset-bottom));background:var(--card);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#0a0c2099}
+dialog h2{font-size:1.3rem}dialog h3{font-size:1.05rem;margin:24px 0 4px}
+dialog li{margin:0 0 12px}dialog ul{padding:0;list-style:none;margin:8px 0}
+#step{display:flex;align-items:center;justify-content:space-between;margin:10px 0;border:1px solid var(--line);border-radius:30px;padding:5px}
+#step button{width:52px;height:52px;border-radius:50%;background:var(--bg);font-size:1.7rem;line-height:1}
+#step button:disabled{opacity:.35}#mins{font-size:1.5rem;font-weight:700}
+label.row{min-height:52px;margin-top:12px}input[type=checkbox]{width:26px;height:26px;accent-color:var(--main)}
+#bars{display:flex;gap:4px;align-items:flex-end;margin:22px 0 10px}
+#bars div{flex:1;min-width:0;text-align:center;font-size:.75rem;color:var(--mut);font-variant-numeric:tabular-nums}
+#bars i{display:block;border-radius:4px;background:var(--rest);margin:3px 0}#bars .ok i{background:var(--main)}#bars .none i{background:var(--line)}
+#sub.n{font-size:1.5rem;font-weight:650;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-height:660px){header{min-height:0}#top{min-height:6.4rem}#stage{min-height:120px}#ring,#orb{width:min(60vw,28dvh)}#cue{font-size:1.6rem}#curve{height:54px;margin-top:8px}#dot{top:8px}#meta{margin-bottom:8px}#actions{min-height:112px;gap:2px}}
+</style></head><body>
+<main>
+<header>
+<button class="icon" id="oStats" aria-label="Статистика"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg></button>
+<button class="icon" id="oMenu" aria-label="Налаштування"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+</header>
+<div id="top"><p id="name" class="mut"></p><h1 id="cue" aria-live="polite"></h1><p id="sub" class="mut"></p></div>
+<div id="stage" aria-hidden="true"><div id="ring"></div><div id="orb"><div id="hot"></div></div></div>
+<div id="live" hidden>
+<div id="wrap" aria-hidden="true"><svg id="curve" viewBox="0 0 100 100" preserveAspectRatio="none"><path id="path"/></svg><div id="dot"></div></div>
+<div id="track"><div id="fill"></div></div>
+<div class="row mut" id="meta"><span id="num"></span><span id="left"></span></div>
+</div>
+<div id="actions"><button class="big" id="go"></button><button class="sec" id="end" hidden>Завершити</button></div>
+</main>
+
+<dialog id="menu" aria-labelledby="mt"><div class="row"><h2 id="mt">Налаштування</h2><button class="icon" data-x aria-label="Закрити"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<h3>Тривалість тренування</h3>
+<div id="step"><button id="less" aria-label="Менше">−</button><span id="mins" aria-live="polite"></span><button id="more" aria-label="Більше">+</button></div>
+<p class="mut" id="desc"></p>
+<label class="row"><span>Вібрація</span><input type="checkbox" id="vib"></label>
+<h3>Як виконувати</h3>
+<p class="mut">Підтягніть м’язи вгору, ніби стримуєте гази й сечу водночас. Живіт, стегна й сідниці розслаблені, дихання рівне. Після кожного стискання розслабляйтеся повністю. Не тренуйтеся під час сечовипускання. Якщо болить, зупиніться і порадьтеся з лікарем.</p>
+<h3>Вправи</h3><ul id="list"></ul>
+</dialog>
+<dialog id="stats" aria-labelledby="st"><div class="row"><h2 id="st">Статистика</h2><button class="icon" data-x aria-label="Закрити"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p id="sum"></p><div id="bars"></div><p class="mut">Хвилини вправ за день. Виділений стовпчик: завершено 2 тренування чи більше.</p></dialog>
+<script src="app.js"></script></body></html>

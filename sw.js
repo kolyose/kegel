@@ -1,3 +1,11 @@
-const C='kegel-v1',F=['./','index.html','manifest.json','icon.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
-self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(C).then(c=>c.put(e.request,copy));return r}).catch(()=>caches.match(e.request))));
+const C = 'kegel-v2', F = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.png'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, {cache: 'reload'}))))); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kegel-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// спершу мережа, щоб оновлення приходили одразу; без мережі береться збережена копія
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request.url, {cache: 'no-cache'}).then(r => {
+    if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(C).then(c => c.put(e.request.url, copy))); }
+    return r;
+  }).catch(() => caches.match(e.request.url, {ignoreSearch: true})));
+});

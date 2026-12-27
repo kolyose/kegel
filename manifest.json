@@ -1,1 +1,1 @@
-{"name":"Ритм","short_name":"Ритм","start_url":"./","display":"standalone","background_color":"#123c43","theme_color":"#123c43","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Ритм","short_name":"Ритм","lang":"uk","start_url":"./","scope":"./","display":"standalone","background_color":"#eceffb","theme_color":"#eceffb","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
