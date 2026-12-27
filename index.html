@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#eceffb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14162e" media="(prefers-color-scheme: dark)">
 <style>
-:root{color-scheme:light dark;--bg:#eceffb;--card:#fff;--ink:#1b2048;--mut:#565d86;--line:#cdd3ee;--main:#3a48cf;--onmain:#fff;--rest:#8f9df0;--tense:#e8447a}
-@media(prefers-color-scheme:dark){:root{--bg:#14162e;--card:#20234a;--ink:#eef0ff;--mut:#aab0d8;--line:#3a3f70;--main:#aab5ff;--onmain:#14162e;--rest:#5a68cf;--tense:#ff6b98}}
+:root{color-scheme:light dark;--bg:#eceffb;--card:#fff;--ink:#1b2048;--mut:#565d86;--line:#cdd3ee;--main:#3a48cf;--onmain:#fff;--rest:#5261d6;--tense:#d42f68}
+@media(prefers-color-scheme:dark){:root{--bg:#14162e;--card:#20234a;--ink:#eef0ff;--mut:#aab0d8;--line:#3a3f70;--main:#aab5ff;--onmain:#14162e;--rest:#5a68cf;--tense:#d63c70}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 ui-rounded,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -18,15 +18,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 :focus-visible{outline:3px solid var(--main);outline-offset:3px}
 .icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center}
 .icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.big{width:100%;min-height:58px;border-radius:29px;background:var(--main);color:var(--onmain);font-size:1.15rem;font-weight:650}
 .sec{width:100%;min-height:52px;border-radius:26px;font-weight:600;color:var(--main)}
 #top{min-height:7.6rem;display:flex;flex-direction:column;justify-content:center;gap:4px}
 #cue{font-size:1.9rem;line-height:1.2;font-weight:700}
 #stage{flex:1;min-height:210px;display:grid;place-items:center;position:relative}
-#ring,#orb{grid-area:1/1;width:min(68vw,270px,36dvh);aspect-ratio:1;border-radius:50%}
-#ring{border:2px solid var(--line)}
-#orb{background:var(--rest);transform:scale(.3);overflow:hidden;will-change:transform}
-#hot{width:100%;height:100%;background:var(--tense);opacity:0;will-change:opacity}
+#go{display:grid;place-items:center;padding:0;border-radius:50%;user-select:none;-webkit-user-select:none}
+#go>*{grid-area:1/1}
+#ring,#orb{width:min(72vw,300px,40dvh);aspect-ratio:1;border-radius:50%}
+#ring{border:2px solid var(--line)}#go:active #ring{border-color:var(--main)}
+#label{z-index:1;color:#fff;font-size:1.1rem;font-weight:700;pointer-events:none}
+#orb{background:var(--rest);transform:scale(.6);overflow:hidden;will-change:transform}
+#hot{display:block;width:100%;height:100%;background:var(--tense);opacity:0;will-change:opacity}
 #curve{width:100%;height:54px;margin:14px 0 6px;overflow:visible}
 #curve path{fill:none;stroke:var(--mut);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 #wrap{position:relative}#dot{position:absolute;left:0;top:14px;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--tense)}
@@ -34,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 #fill{height:100%;background:var(--main);transform-origin:left;transform:scaleX(0)}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
 #meta{font-variant-numeric:tabular-nums;margin-bottom:16px}
-#actions{min-height:118px;display:flex;flex-direction:column;gap:6px}
+#actions{min-height:52px;display:grid;align-items:center}
 dialog{width:100%;max-width:440px;max-height:88dvh;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;padding:12px 20px max(28px,env(safe-area-inset-bottom));background:var(--card);color:var(--ink);overflow:auto}
 dialog::backdrop{background:#0a0c2099}
 dialog h2{font-size:1.3rem}dialog h3{font-size:1.05rem;margin:24px 0 4px}
@@ -47,7 +49,7 @@ label.row{min-height:52px;margin-top:12px}input[type=checkbox]{width:26px;height
 #bars div{flex:1;min-width:0;text-align:center;font-size:.75rem;color:var(--mut);font-variant-numeric:tabular-nums}
 #bars i{display:block;border-radius:4px;background:var(--rest);margin:3px 0}#bars .ok i{background:var(--main)}#bars .none i{background:var(--line)}
 #sub.n{font-size:1.5rem;font-weight:650;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
-@media(max-height:660px){header{min-height:0}#top{min-height:6.4rem}#stage{min-height:120px}#ring,#orb{width:min(60vw,28dvh)}#cue{font-size:1.6rem}#curve{height:54px;margin-top:8px}#dot{top:8px}#meta{margin-bottom:8px}#actions{min-height:112px;gap:2px}}
+@media(max-height:660px){header{min-height:0}#top{min-height:6.4rem}#stage{min-height:120px}#ring,#orb{width:min(64vw,34dvh)}#cue{font-size:1.6rem}#curve{height:54px;margin-top:8px}#dot{top:8px}#meta{margin-bottom:8px}}
 </style></head><body>
 <main>
 <header>
@@ -55,13 +57,13 @@ label.row{min-height:52px;margin-top:12px}input[type=checkbox]{width:26px;height
 <button class="icon" id="oMenu" aria-label="Налаштування"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
 </header>
 <div id="top"><p id="name" class="mut"></p><h1 id="cue" aria-live="polite"></h1><p id="sub" class="mut"></p></div>
-<div id="stage" aria-hidden="true"><div id="ring"></div><div id="orb"><div id="hot"></div></div></div>
+<div id="stage"><button id="go"><span id="ring"></span><span id="orb"><span id="hot"></span></span><span id="label" lang="en">Start</span></button></div>
 <div id="live" hidden>
 <div id="wrap" aria-hidden="true"><svg id="curve" viewBox="0 0 100 100" preserveAspectRatio="none"><path id="path"/></svg><div id="dot"></div></div>
 <div id="track"><div id="fill"></div></div>
 <div class="row mut" id="meta"><span id="num"></span><span id="left"></span></div>
 </div>
-<div id="actions"><button class="big" id="go"></button><button class="sec" id="end" hidden>Завершити</button></div>
+<div id="actions"><p class="mut" id="len"></p><button class="sec" id="end" hidden>Завершити</button></div>
 </main>
 
 <dialog id="menu" aria-labelledby="mt"><div class="row"><h2 id="mt">Налаштування</h2><button class="icon" data-x aria-label="Закрити"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -74,5 +76,5 @@ label.row{min-height:52px;margin-top:12px}input[type=checkbox]{width:26px;height
 <h3>Вправи</h3><ul id="list"></ul>
 </dialog>
 <dialog id="stats" aria-labelledby="st"><div class="row"><h2 id="st">Статистика</h2><button class="icon" data-x aria-label="Закрити"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<p id="sum"></p><div id="bars"></div><p class="mut">Хвилини вправ за день. Виділений стовпчик: завершено 2 тренування чи більше.</p></dialog>
+<p id="sum"></p><div id="bars"></div><p class="mut">Хвилини вправ за день. Виділений стовпчик: денну ціль виконано.</p></dialog>
 <script src="app.js"></script></body></html>

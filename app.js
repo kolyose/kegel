@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const PAUSE = 5, LEAD = 3, GOAL = 2, MIN = 3;
+const PAUSE = 5, LEAD = 3, GOAL = 1, MIN = 3;
 
 /* ---------- Вправи ----------
    Відрізок: [секунди, рівень від, рівень до, підказка, чи можна розтягувати] */
@@ -30,8 +30,8 @@ function pick(n) {                                  // утримання і ш�
   }
   return out;
 }
-function build(m) {
-  const h = holdFor(m), ids = pick(m), raw = [];
+function build(m, ids = pick(m)) {
+  const h = holdFor(m), raw = [];
   ids.forEach((id, i) => {
     const seg = EX[id].rep(h), len = seg.reduce((s, x) => s + x[0], 0), reps = Math.max(1, Math.round(55 / len));
     for (let r = 0; r < reps; r++) seg.forEach(s => raw.push({d: s[0], a: s[1], b: s[2], cue: s[3], flex: s[4], ex: i, id, rep: i + '.' + r}));
@@ -46,7 +46,7 @@ function build(m) {
     s.cueEnd = n && n.cue === s.cue && n.rep === s.rep ? n.cueEnd : s.t + s.d;
     s.repEnd = n && n.rep === s.rep ? n.repEnd : s.t + s.d;
   }
-  return {segs: raw, total: t, n: ids.length};
+  return {segs: raw, total: t, n: ids.length, m, ids};
 }
 const at = (p, t) => { let lo = 0, hi = p.segs.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; p.segs[m].t <= t ? lo = m : hi = m - 1; } return p.segs[lo]; };
 const level = (p, t) => { if (t < 0 || t >= p.total) return 0; const s = at(p, t), x = Math.min(1, (t - s.t) / s.d); return s.a + (s.b - s.a) * x * x * (3 - 2 * x); };
@@ -78,7 +78,14 @@ function credit(sec, done) { const d = day(); store.days[key(new Date())] = {n: 
 let mode = 'idle', plan, pos = 0, mark = 0, best = 0, paid = 0, vibAt = 0, lock = null, raf = 0, shown = 0, lastRep, wantLock = false;
 const now = () => performance.now() / 1000;
 const text = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; if (id === 'sub') $(id).className = /^\d+$/.test(s) ? 'n' : 'mut'; };
-const orb = v => { shown = v; $('orb').style.transform = `scale(${.3 + .7 * v})`; $('hot').style.opacity = v; };
+const LOW = .42, BIG = .6;                         // розмір кола в розслабленні та в режимі кнопки
+let size = BIG;
+const orb = (v, s = LOW + (1 - LOW) * v) => { shown = v; size = s; $('orb').style.transform = `scale(${s})`; $('hot').style.opacity = v; };
+const settle = to => orb(shown < .004 ? 0 : shown * .88, size + (to - size) * .12);
+// пауза зберігається до кінця дня, навіть якщо телефон закриє застосунок
+const keep = () => { store.paused = {day: key(new Date()), m: plan.m, ids: plan.ids, pos, best, paid}; save(); };
+const drop = () => { delete store.paused; save(); };
+const stale = () => !store.paused || store.paused.day !== key(new Date());
 const bank = () => { if (best > paid) { credit(best - paid); paid = best; } };
 async function awake(on) {
   wantLock = on;
@@ -92,10 +99,10 @@ function drawCurve(s) {
 }
 function frame() {
   raf = requestAnimationFrame(frame);
-  if (mode === 'paused') { orb(shown < .004 ? 0 : shown * .88); return; }
+  if (mode === 'paused') { if (stale()) { drop(); cancelAnimationFrame(raf); home(); } else settle(BIG); return; }
   const dt = now() - mark;
   if (mode === 'lead') {
-    orb(shown < .004 ? 0 : shown * .88); text('sub', String(Math.max(1, Math.ceil(LEAD - dt))));
+    settle(LOW); text('sub', String(Math.max(1, Math.ceil(LEAD - dt))));
     if (dt >= LEAD) { mode = 'run'; mark = now(); vibAt = pos; }
     return;
   }
@@ -116,30 +123,38 @@ function lead() {
   text('name', EX[s.next || s.id].name); text('cue', 'Приготуйтеся'); text('sub', String(LEAD));
   lastRep = s.rep; drawCurve(s); $('dot').style.transform = 'translate(0,54px)';
   text('num', `Вправа ${s.ex + 1} з ${plan.n}`); const l = Math.ceil(plan.total - pos); text('left', `${l / 60 | 0}:${String(l % 60).padStart(2, '0')}`);
-  text('go', 'Пауза'); $('end').hidden = true; awake(true);
+  text('label', 'Pause'); $('end').hidden = true; head(false); awake(true);
+}
+const see = (id, on) => { $(id).disabled = !on; $(id).style.visibility = on ? '' : 'hidden'; };
+const head = (st, mn = false) => { see('oStats', st); see('oMenu', mn); };
+const open = () => { $('live').hidden = false; $('len').hidden = true; };
+function restore() {                                // відкрили застосунок із незавершеним тренуванням
+  const p = store.paused;
+  if (stale() || !Array.isArray(p.ids) || !p.ids.every(id => EX[id])) { if (p) drop(); return home(); }
+  plan = build(p.m, p.ids); ({pos, best, paid} = p); open(); lead(); $('fill').style.transform = `scaleX(${pos / plan.total})`;
+  pause(); frame();
 }
 function start() {
   plan = build(store.min); pos = best = paid = 0; $('fill').style.transform = 'scaleX(0)';
-  $('live').hidden = false; $('oMenu').disabled = $('oStats').disabled = true; $('oMenu').style.visibility = $('oStats').style.visibility = 'hidden';
+  open();
   lead(); cancelAnimationFrame(raf); frame();
 }
 function pause() {
   if (mode === 'run') pos = at(plan, Math.min(pos + now() - mark, plan.total - .001)).r;  // продовжимо з початку повтору
-  mode = 'paused'; buzz(0); bank(); awake(false);
-  text('cue', 'На паузі'); text('sub', 'Продовжите з початку цього повтору'); text('go', 'Продовжити'); $('end').hidden = false;
+  mode = 'paused'; buzz(0); bank(); keep(); awake(false); head(true);
+  text('cue', 'На паузі'); text('sub', 'Продовжите з початку цього повтору'); text('label', 'Resume'); $('end').hidden = false;
 }
 function finish(done) {
-  cancelAnimationFrame(raf); buzz(0); bank(); if (done) { credit(0, true); buzz([120, 120, 120]); }
+  cancelAnimationFrame(raf); buzz(0); bank(); drop(); if (done) { credit(0, true); buzz([120, 120, 120]); }
   awake(false); home(done ? 'Готово!' : 'Тренування зупинено');
 }
 function home(msg) {
-  mode = 'idle'; orb(0); $('live').hidden = true; $('end').hidden = true; $('oMenu').disabled = $('oStats').disabled = false;
-  $('oMenu').style.visibility = $('oStats').style.visibility = '';
+  mode = 'idle'; orb(0, BIG); $('live').hidden = true; $('end').hidden = true; $('len').hidden = false; head(true, true);
   const d = day();
   text('name', msg || 'Сьогодні'); text('cue', msg ? 'Сьогодні ' + dur(d.s) : d.s ? dur(d.s) : 'Ще не тренувалися');
-  text('sub', d.n >= GOAL ? `Денну ціль виконано: тренувань ${d.n}` : `Завершено тренувань: ${d.n} з ${GOAL}`); text('go', `Почати, ${store.min} хв`);
+  text('sub', d.n >= GOAL ? 'Денну ціль виконано' + (d.n > 1 ? `, тренувань: ${d.n}` : '') : 'Денна ціль: 1 тренування'); text('label', 'Start'); text('len', `Тривалість: ${store.min} хв`);
 }
-$('go').onclick = () => mode === 'idle' ? start() : mode === 'paused' ? lead() : pause();
+$('go').onclick = () => mode === 'idle' ? start() : mode !== 'paused' ? pause() : stale() ? (drop(), cancelAnimationFrame(raf), home()) : lead();
 $('end').onclick = () => finish(false);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'run' || mode === 'lead') pause(); } else if (mode === 'idle') home(); });
 
@@ -168,4 +183,4 @@ $('oStats').onclick = () => { stats(); $('stats').showModal(); };
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); }));
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-home();
+restore();
