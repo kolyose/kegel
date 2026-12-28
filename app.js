@@ -3,20 +3,22 @@ const $ = id => document.getElementById(id);
 const PAUSE = 5, LEAD = 3, GOAL = 1, MIN = 3;
 
 /* ---------- Вправи ----------
-   Відрізок: [секунди, рівень від, рівень до, підказка, чи можна розтягувати] */
+   Відрізок: [секунди, рівень від, рівень до, підказка, чи це відпочинок між підходами]
+   Розслаблення між підходами разом із відпусканням триває REST секунд. */
+const REST = 3;
 const REL = 'Розслабтеся', SQ = 'Стисніть і тримайте', FAST = 'Стискайте й відпускайте';
 const quick = n => Array.from({length: n}, () => [[.45,0,1,FAST],[.15,1,1,FAST],[.45,1,0,FAST],[.45,0,0,FAST]]).flat();
 const EX = {
-  hold: {name: 'Довге утримання', info: 'Стисніть, тримайте до 10 секунд, потім стільки ж відпочивайте. Основна вправа на витривалість.',
-    rep: h => [[.9,0,1,SQ],[h-.9,1,1,SQ],[.9,1,0,REL],[h-.9,0,0,REL,1]]},
+  hold: {name: 'Довге утримання', info: 'Стисніть, тримайте до 10 секунд, потім повністю розслабтеся. Основна вправа на витривалість.',
+    rep: h => [[.9,0,1,SQ],[h-.9,1,1,SQ],[.9,1,0,REL],[REST-.9,0,0,REL,1]]},
   quick: {name: 'Швидкі стискання', info: '10 коротких сильних стискань поспіль, потім відпочинок. Тренує швидку реакцію м’язів.',
-    rep: () => [...quick(10),[12,0,0,REL,1]]},
+    rep: () => [...quick(10),[REST,0,0,REL,1]]},
   combo: {name: 'Швидкі та утримання', info: '5 швидких стискань, потім утримання на 5 секунд.',
-    rep: () => [...quick(5),[1.5,0,0,'Приготуйтеся'],[.7,0,1,SQ],[4.3,1,1,SQ],[.7,1,0,REL],[3.8,0,0,REL,1]]},
+    rep: () => [...quick(5),[1.5,0,0,'Приготуйтеся'],[.7,0,1,SQ],[4.3,1,1,SQ],[.7,1,0,REL],[REST-.7,0,0,REL,1]]},
   up: {name: 'Плавно вгору, різко вниз', info: 'Поступово нарощуйте силу, потім швидко відпустіть. Вправа на контроль.',
-    rep: h => [[h,0,1,'Поступово сильніше'],[.5,1,1,'Поступово сильніше'],[.4,1,0,REL],[5,0,0,REL,1]]},
+    rep: h => [[h,0,1,'Поступово сильніше'],[.5,1,1,'Поступово сильніше'],[.4,1,0,REL],[REST-.4,0,0,REL,1]]},
   down: {name: 'Різко вгору, плавно вниз', info: 'Стисніть одразу сильно, потім повільно відпускайте. Вправа на контроль.',
-    rep: h => [[.4,0,1,'Стисніть'],[.8,1,1,'Стисніть'],[h,1,0,'Повільно відпускайте'],[5,0,0,REL,1]]}
+    rep: h => [[.4,0,1,'Стисніть'],[.8,1,1,'Стисніть'],[h,1,0,'Повільно відпускайте'],[REST,0,0,REL,1]]}
 };
 const holdFor = m => Math.min(10, m + 2);          // 3 хв: 5 с ... 8 хв і більше: 10 с
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -31,20 +33,27 @@ function pick(n) {                                  // утримання і ш�
   return out;
 }
 function build(m, ids = pick(m)) {
-  const h = holdFor(m), raw = [];
-  ids.forEach((id, i) => {
-    const seg = EX[id].rep(h), len = seg.reduce((s, x) => s + x[0], 0), reps = Math.max(1, Math.round(55 / len));
-    for (let r = 0; r < reps; r++) seg.forEach(s => raw.push({d: s[0], a: s[1], b: s[2], cue: s[3], flex: s[4], ex: i, id, rep: i + '.' + r}));
+  const h = holdFor(m), raw = [], sum = a => a.reduce((q, x) => q + x[0], 0);
+  const sets = ids.map(id => { const seg = EX[id].rep(h), last = seg.filter(x => !x[4]); return {seg, last, len: sum(seg), end: sum(last), reps: 1}; });
+  const time = x => (x.reps - 1) * x.len + x.end;
+  // додаємо підходи найкоротшій вправі, поки це наближає загальний час до потрібного
+  for (let left = m * 60 - PAUSE * (ids.length - 1) - sets.reduce((q, x) => q + time(x), 0);;) {
+    const x = sets.reduce((p, q) => time(q) < time(p) ? q : p);
+    if (left < x.len / 2) break;
+    x.reps++; left -= x.len;
+  }
+  sets.forEach((x, i) => {
+    const id = ids[i];
+    // після останнього підходу відпочинком є сама пауза між вправами
+    for (let r = 0; r < x.reps; r++) (r < x.reps - 1 ? x.seg : x.last).forEach(s => raw.push({d: s[0], a: s[1], b: s[2], cue: s[3], ex: i, id, rep: i + '.' + r}));
     if (i < ids.length - 1) raw.push({d: PAUSE, a: 0, b: 0, cue: 'Пауза', ex: i, id, next: ids[i + 1], rep: i + '.p'});
   });
-  // відпочинок трохи масштабується, щоб загальний час був точним
-  const flex = raw.reduce((s, x) => s + (x.flex ? x.d : 0), 0), fixed = raw.reduce((s, x) => s + (x.flex ? 0 : x.d), 0);
-  const k = (m * 60 - fixed) / flex; let t = 0, r0 = 0, prev;
-  for (const s of raw) { if (s.flex) s.d *= k; if (s.rep !== prev) { r0 = t; prev = s.rep; } s.t = t; s.r = r0; t += s.d; }
+  let t = 0, r0 = 0, prev;
+  for (const s of raw) { if (s.rep !== prev) { r0 = t; prev = s.rep; } s.t = t; s.r = r0; t += s.d; }
   for (let i = raw.length - 1; i >= 0; i--) {
     const s = raw[i], n = raw[i + 1];
     s.cueEnd = n && n.cue === s.cue && n.rep === s.rep ? n.cueEnd : s.t + s.d;
-    s.repEnd = n && n.rep === s.rep ? n.repEnd : s.t + s.d;
+    s.repEnd = n && n.rep === s.rep ? n.repEnd : n ? n.t : t;
   }
   return {segs: raw, total: t, n: ids.length, m, ids};
 }
@@ -131,7 +140,7 @@ const open = () => { $('live').style.visibility = ''; };
 function restore() {                                // відкрили застосунок із незавершеним тренуванням
   const p = store.paused;
   if (stale() || !Array.isArray(p.ids) || !p.ids.every(id => EX[id])) { if (p) drop(); return home(); }
-  plan = build(p.m, p.ids); ({pos, best, paid} = p); open(); lead(); $('fill').style.transform = `scaleX(${pos / plan.total})`;
+  plan = build(p.m, p.ids); ({pos, best, paid} = p); pos = at(plan, pos).r; open(); lead(); $('fill').style.transform = `scaleX(${pos / plan.total})`;
   pause(); frame();
 }
 function start() {
@@ -139,10 +148,25 @@ function start() {
   open();
   lead(); cancelAnimationFrame(raf); frame();
 }
+// куди повернутися після паузи: виконаний підхід зараховано, перерваний повторюється
+function resumeAt(t) {
+  let s = at(plan, t);
+  if (s.cue !== REL && !s.next) return s.r;
+  if (s.repEnd >= plan.total) return plan.total;
+  s = at(plan, s.repEnd);
+  return s.next ? s.repEnd : s.t;                   // паузу між вправами теж не повторюємо
+}
 function pause() {
-  if (mode === 'run') pos = at(plan, Math.min(pos + now() - mark, plan.total - .001)).r;  // продовжимо з початку повтору
+  let redo = true;
+  if (mode === 'run') {
+    const t = Math.min(pos + now() - mark, plan.total - .001);
+    best = Math.max(best, t); bank(); pos = resumeAt(t); redo = pos <= t;
+    if (pos >= plan.total) return finish(true);
+    if (pos > best) best = paid = pos;              // пропущений відпочинок не рахуємо в хвилини
+    if (!redo) { const s = at(plan, pos); text('name', EX[s.id].name); text('num', `Вправа ${s.ex + 1} з ${plan.n}`); lastRep = s.rep; drawCurve(s); $('dot').style.transform = 'translate(0,54px)'; }
+  } else redo = at(plan, pos).r < best;
   mode = 'paused'; buzz(0); bank(); keep(); awake(false); head(true);
-  text('cue', 'На паузі'); text('sub', 'Продовжите з початку цього повтору'); text('label', 'Resume'); $('end').hidden = false;
+  text('cue', 'На паузі'); text('sub', redo ? 'Продовжите з початку цього підходу' : 'Далі наступний підхід'); text('label', 'Resume'); $('end').hidden = false;
 }
 function finish(done) {
   cancelAnimationFrame(raf); buzz(0); bank(); drop(); if (done) { credit(0, true); buzz([120, 120, 120]); }
