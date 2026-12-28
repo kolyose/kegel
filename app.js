@@ -4,21 +4,20 @@ const PAUSE = 5, LEAD = 3, GOAL = 1, MIN = 3;
 
 /* ---------- Вправи ----------
    Відрізок: [секунди, рівень від, рівень до, підказка, чи це відпочинок між підходами]
-   Розслаблення між підходами разом із відпусканням триває REST секунд. */
-const REST = 3;
+   Відпочинок указано разом із відпусканням. reps: стала кількість підходів, max: найбільша. */
 const REL = 'Розслабтеся', SQ = 'Стисніть і тримайте', FAST = 'Стискайте й відпускайте';
 const quick = n => Array.from({length: n}, () => [[.45,0,1,FAST],[.15,1,1,FAST],[.45,1,0,FAST],[.45,0,0,FAST]]).flat();
 const EX = {
-  hold: {name: 'Довге утримання', info: 'Стисніть, тримайте до 10 секунд, потім повністю розслабтеся. Основна вправа на витривалість.',
-    rep: h => [[.9,0,1,SQ],[h-.9,1,1,SQ],[.9,1,0,REL],[REST-.9,0,0,REL,1]]},
-  quick: {name: 'Швидкі стискання', info: '10 коротких сильних стискань поспіль, потім відпочинок. Тренує швидку реакцію м’язів.',
-    rep: () => [...quick(10),[REST,0,0,REL,1]]},
-  combo: {name: 'Швидкі та утримання', info: '5 швидких стискань, потім утримання на 5 секунд.',
-    rep: () => [...quick(5),[1.5,0,0,'Приготуйтеся'],[.7,0,1,SQ],[4.3,1,1,SQ],[.7,1,0,REL],[REST-.7,0,0,REL,1]]},
+  hold: {name: 'Довге утримання', max: 10, info: 'Стисніть, тримайте до 10 секунд, потім стільки ж відпочивайте. Основна вправа на витривалість.',
+    rep: h => [[.9,0,1,SQ],[h-.9,1,1,SQ],[.9,1,0,REL],[h-.9,0,0,REL,1]]},
+  quick: {name: 'Швидкі стискання', reps: 1, info: '20 коротких сильних стискань поспіль, один підхід. Тренує швидку реакцію м’язів.',
+    rep: () => quick(20)},
+  combo: {name: 'Швидкі та утримання', reps: 3, info: '5 швидких стискань, потім утримання на 5 секунд. Три підходи.',
+    rep: () => [...quick(5),[1.5,0,0,'Приготуйтеся'],[.7,0,1,SQ],[4.3,1,1,SQ],[.7,1,0,REL],[4.3,0,0,REL,1]]},
   up: {name: 'Плавно вгору, різко вниз', info: 'Поступово нарощуйте силу, потім швидко відпустіть. Вправа на контроль.',
-    rep: h => [[h,0,1,'Поступово сильніше'],[.5,1,1,'Поступово сильніше'],[.4,1,0,REL],[REST-.4,0,0,REL,1]]},
+    rep: h => [[h,0,1,'Поступово сильніше'],[.5,1,1,'Поступово сильніше'],[.4,1,0,REL],[4.6,0,0,REL,1]]},
   down: {name: 'Різко вгору, плавно вниз', info: 'Стисніть одразу сильно, потім повільно відпускайте. Вправа на контроль.',
-    rep: h => [[.4,0,1,'Стисніть'],[.8,1,1,'Стисніть'],[h,1,0,'Повільно відпускайте'],[REST,0,0,REL,1]]}
+    rep: h => [[.4,0,1,'Стисніть'],[.8,1,1,'Стисніть'],[h,1,0,'Повільно відпускайте'],[3,0,0,REL,1]]}
 };
 const holdFor = m => Math.min(10, m + 2);          // 3 хв: 5 с ... 8 хв і більше: 10 с
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -34,12 +33,13 @@ function pick(n) {                                  // утримання і ш�
 }
 function build(m, ids = pick(m)) {
   const h = holdFor(m), raw = [], sum = a => a.reduce((q, x) => q + x[0], 0);
-  const sets = ids.map(id => { const seg = EX[id].rep(h), last = seg.filter(x => !x[4]); return {seg, last, len: sum(seg), end: sum(last), reps: 1}; });
+  const sets = ids.map(id => { const seg = EX[id].rep(h), last = seg.filter(x => !x[4]); return {seg, last, len: sum(seg), end: sum(last), reps: EX[id].reps || 1, max: EX[id].reps || EX[id].max || Infinity, w: id === 'hold' ? 1.5 : 1}; });
   const time = x => (x.reps - 1) * x.len + x.end;
-  // додаємо підходи найкоротшій вправі, поки це наближає загальний час до потрібного
+  // додаємо підходи, поки це наближає загальний час до потрібного; довгі утримання отримують більше часу
   for (let left = m * 60 - PAUSE * (ids.length - 1) - sets.reduce((q, x) => q + time(x), 0);;) {
-    const x = sets.reduce((p, q) => time(q) < time(p) ? q : p);
-    if (left < x.len / 2) break;
+    const can = sets.filter(x => x.reps < x.max && x.len / 2 <= left);
+    if (!can.length) break;
+    const x = can.reduce((p, q) => time(q) / q.w < time(p) / p.w ? q : p);
     x.reps++; left -= x.len;
   }
   sets.forEach((x, i) => {
@@ -102,7 +102,7 @@ async function awake(on) {
   try { const l = await navigator.wakeLock.request('screen'); if (wantLock) lock = l; else l.release(); } catch (e) {}
 }
 function drawCurve(s) {
-  const N = 160, L = s.repEnd - s.r; let d = '';
+  const N = 480, L = s.repEnd - s.r; let d = '';
   for (let i = 0; i <= N; i++) d += (i ? 'L' : 'M') + (i / N * 100).toFixed(2) + ' ' + (100 - 100 * level(plan, s.r + L * i / N * .9999)).toFixed(1);
   $('path').setAttribute('d', d);
 }
@@ -130,7 +130,7 @@ function frame() {
 function lead() {
   mode = 'lead'; mark = now(); const s = at(plan, pos);
   text('name', EX[s.next || s.id].name); text('cue', 'Приготуйтеся'); text('sub', String(LEAD));
-  lastRep = s.rep; drawCurve(s); $('dot').style.transform = 'translate(0,54px)';
+  lastRep = s.rep; drawCurve(s); $('dot').style.transform = `translate(${(pos - s.r) / (s.repEnd - s.r) * $('wrap').clientWidth}px,54px)`;
   text('num', `Вправа ${s.ex + 1} з ${plan.n}`); const l = Math.ceil(plan.total - pos); text('left', `${l / 60 | 0}:${String(l % 60).padStart(2, '0')}`);
   text('label', 'Pause'); $('end').hidden = true; head(false); awake(true);
 }
@@ -140,7 +140,7 @@ const open = () => { $('live').style.visibility = ''; };
 function restore() {                                // відкрили застосунок із незавершеним тренуванням
   const p = store.paused;
   if (stale() || !Array.isArray(p.ids) || !p.ids.every(id => EX[id])) { if (p) drop(); return home(); }
-  plan = build(p.m, p.ids); ({pos, best, paid} = p); pos = at(plan, pos).r; open(); lead(); $('fill').style.transform = `scaleX(${pos / plan.total})`;
+  plan = build(p.m, p.ids); ({pos, best, paid} = p); pos = resumeAt(pos); open(); lead(); $('fill').style.transform = `scaleX(${pos / plan.total})`;
   pause(); frame();
 }
 function start() {
@@ -151,6 +151,7 @@ function start() {
 // куди повернутися після паузи: виконаний підхід зараховано, перерваний повторюється
 function resumeAt(t) {
   let s = at(plan, t);
+  if (s.id === 'quick' && !s.next) return plan.segs.findLast(x => x.t <= t && x.b > x.a).t;  // з того самого стискання
   if (s.cue !== REL && !s.next) return s.r;
   if (s.repEnd >= plan.total) return plan.total;
   s = at(plan, s.repEnd);
@@ -164,9 +165,9 @@ function pause() {
     if (pos >= plan.total) return finish(true);
     if (pos > best) best = paid = pos;              // пропущений відпочинок не рахуємо в хвилини
     if (!redo) { const s = at(plan, pos); text('name', EX[s.id].name); text('num', `Вправа ${s.ex + 1} з ${plan.n}`); lastRep = s.rep; drawCurve(s); $('dot').style.transform = 'translate(0,54px)'; }
-  } else redo = at(plan, pos).r < best;
+  } else redo = pos < best || at(plan, pos).r < pos;
   mode = 'paused'; buzz(0); bank(); keep(); awake(false); head(true);
-  text('cue', 'На паузі'); text('sub', redo ? 'Продовжите з початку цього підходу' : 'Далі наступний підхід'); text('label', 'Resume'); $('end').hidden = false;
+  text('cue', 'На паузі'); text('sub', !redo ? 'Далі наступний підхід' : at(plan, pos).id === 'quick' ? 'Продовжите з цього ж місця' : 'Продовжите з початку цього підходу'); text('label', 'Resume'); $('end').hidden = false;
 }
 function finish(done) {
   cancelAnimationFrame(raf); buzz(0); bank(); drop(); if (done) { credit(0, true); buzz([120, 120, 120]); }
@@ -183,7 +184,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 /* ---------- Меню і статистика ---------- */
 function menu() {
   const m = store.min; text('mins', m + ' хв'); $('less').disabled = m <= MIN; $('vib').checked = store.vib;
-  text('desc', `Вправ: ${m}, приблизно по хвилині. Утримання: ${holdFor(m)} с. Що довше тренування, то більше вправ і довші утримання (до 10 с).` + (m > 10 ? ' Якщо м’язи втомлюються, краще додати ще одне коротке тренування на день.' : ''));
+  text('desc', `Вправ: ${m}. Утримання: ${holdFor(m)} с. Що довше тренування, то більше вправ і довші утримання (до 10 с).` + (m > 10 ? ' Якщо м’язи втомлюються, краще додати ще одне коротке тренування на день.' : ''));
 }
 function change(d) { store.min = Math.max(MIN, store.min + d); save(); menu(); home(); }
 for (const [id, d] of [['less', -1], ['more', 1]]) {
