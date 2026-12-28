@@ -127,7 +127,7 @@ function lead() {
 }
 const see = (id, on) => { $(id).disabled = !on; $(id).style.visibility = on ? '' : 'hidden'; };
 const head = (st, mn = false) => { see('oStats', st); see('oMenu', mn); };
-const open = () => { $('live').hidden = false; $('len').hidden = true; };
+const open = () => { $('live').style.visibility = ''; };
 function restore() {                                // відкрили застосунок із незавершеним тренуванням
   const p = store.paused;
   if (stale() || !Array.isArray(p.ids) || !p.ids.every(id => EX[id])) { if (p) drop(); return home(); }
@@ -146,13 +146,11 @@ function pause() {
 }
 function finish(done) {
   cancelAnimationFrame(raf); buzz(0); bank(); drop(); if (done) { credit(0, true); buzz([120, 120, 120]); }
-  awake(false); home(done ? 'Готово!' : 'Тренування зупинено');
+  awake(false); home(done ? 'Готово!' : '');
 }
 function home(msg) {
-  mode = 'idle'; orb(0, BIG); $('live').hidden = true; $('end').hidden = true; $('len').hidden = false; head(true, true);
-  const d = day();
-  text('name', msg || 'Сьогодні'); text('cue', msg ? 'Сьогодні ' + dur(d.s) : d.s ? dur(d.s) : 'Ще не тренувалися');
-  text('sub', d.n >= GOAL ? 'Денну ціль виконано' + (d.n > 1 ? `, тренувань: ${d.n}` : '') : 'Денна ціль: 1 тренування'); text('label', 'Start'); text('len', `Тривалість: ${store.min} хв`);
+  mode = 'idle'; orb(0, BIG); $('live').style.visibility = 'hidden'; $('end').hidden = true; head(true, true);
+  text('name', ''); text('cue', msg || ''); text('sub', msg ? 'Сьогодні ' + dur(day().s) : ''); text('label', 'Start');
 }
 $('go').onclick = () => mode === 'idle' ? start() : mode !== 'paused' ? pause() : stale() ? (drop(), cancelAnimationFrame(raf), home()) : lead();
 $('end').onclick = () => finish(false);
